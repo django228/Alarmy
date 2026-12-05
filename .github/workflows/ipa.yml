@@ -66,4 +66,4 @@ jobs:
           sha256sum Alarmy-1.0.0-unsigned.ipa > SHA256SUMS.txt
           gh release create v1.0.0 Alarmy-1.0.0-unsigned.ipa SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Alarmy 1.0.0" \
-            --notes "Первый выпуск для iPhone с iOS 17+. IPA требует подписи приложения и расширения. Тесты логики и интерфейса выполняются на симуляторе, правила доступа друзей — в эмуляторе Firestore. Для синхронизации с Haylou требуется запись шагов в Apple Здоровье. Инструкция по профилям и включению Firebase приведена в README."
+            --notes "Первый выпуск для iPhone с iOS 17+. IPA требует подписи приложения и расширения. Перед выпуском прошли семь тестов логики, UI-тест на симуляторе iPhone и проверка доступа друзей в эмуляторе Firestore. Инструкция по профилям, источникам и Firebase приведена в README."
