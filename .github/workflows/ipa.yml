@@ -1,0 +1,45 @@
+name: Unsigned iPhone IPA
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure optional Firebase client
+        env:
+          FIREBASE_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
+        run: |
+          if [[ -n "$FIREBASE_PLIST" ]]; then
+            printf '%s' "$FIREBASE_PLIST" | base64 -D > Alarmy/GoogleService-Info.plist
+            plutil -lint Alarmy/GoogleService-Info.plist
+          fi
+      - name: Generate project
+        run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+      - name: Build for physical iPhone
+        run: |
+          xcodebuild -project Alarmy.xcodeproj -scheme Alarmy -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p dist/Payload
+          ditto build/Build/Products/Release-iphoneos/Alarmy.app dist/Payload/Alarmy.app
+          cd dist
+          ditto -c -k --keepParent Payload Alarmy-unsigned.ipa
+          unzip -tq Alarmy-unsigned.ipa
+          test -x Payload/Alarmy.app/Alarmy
+          test -x Payload/Alarmy.app/PlugIns/MorningMonitor.appex/MorningMonitor
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Alarmy-unsigned
+          path: dist/Alarmy-unsigned.ipa
+          if-no-files-found: error
