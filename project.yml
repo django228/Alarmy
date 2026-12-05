@@ -73,8 +73,33 @@ targets:
         NSExtension:
           NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
           NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).MorningMonitor"
+  AlarmyTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests/MorningTests.swift]
+    dependencies:
+      - target: Alarmy
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.alarmy.morning.tests
+  AlarmyUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Alarmy
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.alarmy.morning.uitests
+        TEST_TARGET_NAME: Alarmy
 schemes:
   Alarmy:
     build:
       targets:
         Alarmy: all
+    test:
+      targets:
+        - AlarmyTests
+        - AlarmyUITests

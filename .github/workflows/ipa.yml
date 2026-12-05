@@ -7,6 +7,21 @@ on:
 permissions:
   contents: read
 jobs:
+  privacy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Test Firestore friendship access in emulator
+        run: |
+          npm install --no-save firebase@11 @firebase/rules-unit-testing@4 firebase-tools@14
+          npx firebase emulators:exec --only firestore --project demo-alarmy 'node Tests/firestore.mjs'
   build:
     runs-on: macos-15
     timeout-minutes: 60
@@ -29,6 +44,18 @@ jobs:
           xcodebuild -project Alarmy.xcodeproj -scheme Alarmy -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Run unit and UI tests on iPhone simulator
+        run: |
+          simulator=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; devices=json.load(sys.stdin)["devices"]; print(next(d["udid"] for r in sorted(devices,reverse=True) if ".iOS-" in r for d in devices[r] if d["name"].startswith("iPhone")))')
+          xcodebuild -project Alarmy.xcodeproj -scheme Alarmy -configuration Debug \
+            -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath build \
+            -parallel-testing-enabled NO -resultBundlePath TestResults.xcresult test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Simulator-test-results
+          path: TestResults.xcresult
+          if-no-files-found: ignore
       - name: Package unsigned IPA
         run: |
           mkdir -p dist/Payload
@@ -38,8 +65,32 @@ jobs:
           unzip -tq Alarmy-unsigned.ipa
           test -x Payload/Alarmy.app/Alarmy
           test -x Payload/Alarmy.app/PlugIns/MorningMonitor.appex/MorningMonitor
+          test "$(plutil -extract CFBundleShortVersionString raw Payload/Alarmy.app/Info.plist)" = "1.0.0"
+          lipo -verify_arch arm64 Payload/Alarmy.app/Alarmy
+          lipo -verify_arch arm64 Payload/Alarmy.app/PlugIns/MorningMonitor.appex/MorningMonitor
       - uses: actions/upload-artifact@v4
         with:
           name: Alarmy-unsigned
           path: dist/Alarmy-unsigned.ipa
           if-no-files-found: error
+  release:
+    needs: [build, privacy]
+    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v1.0.0')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Alarmy-unsigned
+          path: dist
+      - name: Publish tested IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          mv Alarmy-unsigned.ipa Alarmy-1.0.0-unsigned.ipa
+          sha256sum Alarmy-1.0.0-unsigned.ipa > SHA256SUMS.txt
+          gh release create v1.0.0 Alarmy-1.0.0-unsigned.ipa SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Alarmy 1.0.0" \
+            --notes "Первый выпуск для iPhone с iOS 17+. IPA требует подписи приложения и расширения. Тесты логики и интерфейса выполняются на симуляторе, правила доступа друзей — в эмуляторе Firestore. Для синхронизации с Haylou требуется запись шагов в Apple Здоровье. Инструкция по профилям и включению Firebase приведена в README."
