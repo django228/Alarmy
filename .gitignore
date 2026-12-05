@@ -1,0 +1,7 @@
+build/
+dist/
+*.xcodeproj/
+Alarmy/Info.plist
+GoogleService-Info.plist
+.firebase/
+.DS_Store
