@@ -66,8 +66,8 @@ jobs:
           test -x Payload/Alarmy.app/Alarmy
           test -x Payload/Alarmy.app/PlugIns/MorningMonitor.appex/MorningMonitor
           test "$(plutil -extract CFBundleShortVersionString raw Payload/Alarmy.app/Info.plist)" = "1.0.0"
-          lipo -verify_arch arm64 Payload/Alarmy.app/Alarmy
-          lipo -verify_arch arm64 Payload/Alarmy.app/PlugIns/MorningMonitor.appex/MorningMonitor
+          lipo Payload/Alarmy.app/Alarmy -verify_arch arm64
+          lipo Payload/Alarmy.app/PlugIns/MorningMonitor.appex/MorningMonitor -verify_arch arm64
       - uses: actions/upload-artifact@v4
         with:
           name: Alarmy-unsigned
